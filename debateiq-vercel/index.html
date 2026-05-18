@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DebateIQ — Real-Time AI Judge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@400;500&family=Figtree:wght@300;400;500;600&family=Inter:wght@300;400;500;600&family=Georgia&family=Merriweather:wght@300;400;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#0c0c0e;--surface:#141416;--surface2:#1c1c20;
+  --border:rgba(255,255,255,0.07);--border-hover:rgba(255,255,255,0.15);
+  --text:#f0ede8;--muted:#7a7875;--subtle:#3a3835;
+  --a-color:#4da3ff;--a-bg:rgba(77,163,255,0.08);--a-border:rgba(77,163,255,0.25);
+  --b-color:#ff8c42;--b-bg:rgba(255,140,66,0.08);--b-border:rgba(255,140,66,0.25);
+  --green:#52c47e;--red:#e05c5c;
+  --font-ui:'Figtree',sans-serif;
+  --font-size:14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--font-ui);font-size:var(--font-size);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0.4;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");}
+.app{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:2rem 1.5rem 4rem;}
+
+/* ── Gear button ── */
+.gear-btn{position:fixed;top:1.2rem;right:1.2rem;z-index:10000;width:38px;height:38px;border-radius:50%;border:1px solid var(--border-hover);background:var(--surface);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color 0.2s,border-color 0.2s,transform 0.3s;}
+.gear-btn:hover{color:var(--text);border-color:var(--text);}
+.gear-btn.open{transform:rotate(60deg);color:var(--text);}
+
+/* ── Settings drawer ── */
+.settings-overlay{display:none;position:fixed;inset:0;background:rgba(12,12,14,0.6);backdrop-filter:blur(4px);z-index:9998;}
+.settings-overlay.open{display:block;}
+.settings-drawer{position:fixed;top:0;right:-100%;height:100vh;width:380px;max-width:92vw;background:var(--surface);border-left:1px solid var(--border-hover);z-index:9999;overflow-y:auto;padding:2rem 1.5rem 3rem;transition:right 0.35s cubic-bezier(0.22,1,0.36,1);}
+.settings-drawer.open{right:0;}
+.drawer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;}
+.drawer-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;}
+.drawer-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:calc(20px * var(--fs-scale, 1));line-height:1;padding:2px 6px;transition:color 0.15s;}
+.drawer-close:hover{color:var(--text);}
+.setting-section{margin-bottom:2rem;}
+.setting-section-title{font-family:'DM Mono',monospace;font-size:calc(10px * var(--fs-scale, 1));text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.setting-row{margin-bottom:12px;}
+.setting-label{font-size:calc(12px * var(--fs-scale, 1));color:var(--muted);margin-bottom:6px;}
+.setting-select,.setting-input-sm{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));color:var(--text);outline:none;transition:border-color 0.2s;appearance:none;-webkit-appearance:none;cursor:pointer;}
+.setting-select:focus,.setting-input-sm:focus{border-color:var(--border-hover);}
+.font-size-row{display:flex;align-items:center;gap:10px;}
+.font-size-val{font-family:'DM Mono',monospace;font-size:calc(13px * var(--fs-scale, 1));color:var(--text);width:36px;text-align:center;flex-shrink:0;}
+.slider{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--surface2);border:1px solid var(--border);outline:none;cursor:pointer;}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--text);cursor:pointer;transition:transform 0.1s;}
+.slider::-webkit-slider-thumb:hover{transform:scale(1.15);}
+
+/* Round list */
+.rounds-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
+.round-item{display:flex;align-items:center;gap:8px;animation:fadeUp 0.2s ease;}
+.round-num{font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale, 1));color:var(--subtle);width:18px;flex-shrink:0;text-align:right;}
+.round-input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));color:var(--text);outline:none;transition:border-color 0.2s;}
+.round-input:focus{border-color:var(--border-hover);}
+.round-input.last-round{border-color:rgba(224,92,92,0.4);background:rgba(224,92,92,0.05);}
+.round-del{background:none;border:none;color:var(--subtle);cursor:pointer;font-size:calc(16px * var(--fs-scale, 1));line-height:1;padding:2px 4px;transition:color 0.15s;flex-shrink:0;}
+.round-del:hover{color:var(--red);}
+.btn-add-round{width:100%;padding:8px;border-radius:6px;border:1px dashed var(--border-hover);background:transparent;color:var(--muted);font-family:var(--font-ui);font-size:calc(12px * var(--fs-scale, 1));cursor:pointer;transition:color 0.2s,border-color 0.2s;}
+.btn-add-round:hover{color:var(--text);border-color:var(--text);}
+.round-legend{font-size:calc(11px * var(--fs-scale, 1));color:var(--subtle);margin-top:8px;line-height:1.5;}
+.round-legend span{display:inline-block;width:10px;height:10px;background:rgba(224,92,92,0.5);border-radius:2px;margin-right:4px;vertical-align:middle;}
+.btn-apply-rounds{width:100%;margin-top:10px;padding:9px;border-radius:7px;border:none;background:var(--text);color:var(--bg);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:600;cursor:pointer;transition:opacity 0.2s;}
+.btn-apply-rounds:hover{opacity:0.88;}
+
+
+/* ── AI Opponent (settings drawer) ── */
+.bot-level-row{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+.bot-level-btn{
+  width:100%;padding:11px 14px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface2);
+  color:var(--muted);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:500;
+  cursor:pointer;transition:all 0.18s;text-align:left;
+  display:flex;align-items:center;gap:10px;
+}
+.bot-level-btn:hover{border-color:var(--border-hover);color:var(--text);background:rgba(255,255,255,0.04);}
+.bot-level-btn.selected{border-color:var(--a-color);background:var(--a-bg);color:var(--text);}
+.bot-level-btn .bot-icon{font-size:calc(16px * var(--fs-scale, 1));flex-shrink:0;}
+.bot-level-info{display:flex;flex-direction:column;gap:2px;}
+.bot-level-name{font-weight:600;font-size:calc(13px * var(--fs-scale, 1));}
+.bot-level-desc{font-size:calc(11px * var(--fs-scale, 1));color:var(--muted);font-family:'DM Mono',monospace;}
+.bot-off-btn{
+  width:100%;margin-top:6px;padding:9px;border-radius:8px;
+  border:1px solid var(--border);background:transparent;
+  color:var(--muted);font-family:var(--font-ui);font-size:calc(12px * var(--fs-scale, 1));
+  cursor:pointer;transition:all 0.18s;
+}
+.bot-off-btn:hover{border-color:var(--border-hover);color:var(--text);}
+.bot-thinking{font-size:calc(11px * var(--fs-scale, 1));font-family:'DM Mono',monospace;color:var(--a-color);margin-top:8px;min-height:16px;}
+.avatar-bot{background:var(--a-bg)!important;color:var(--a-color)!important;border-color:var(--a-border)!important;}
+
+
+/* ── Bot locked card ── */
+.card-bot-locked .btn-record,
+.card-bot-locked .btn-submit,
+.card-bot-locked textarea{pointer-events:none!important;opacity:0.35!important;}
+.card-bot-locked .btn-record{cursor:not-allowed!important;}
+.ai-thinking-overlay{
+  display:none;align-items:center;justify-content:center;gap:10px;
+  padding:14px;border-radius:8px;border:1px solid var(--border);
+  background:var(--surface2);margin-bottom:10px;
+  font-size:calc(12px * var(--fs-scale, 1));color:var(--muted);font-family:'DM Mono',monospace;
+}
+.ai-thinking-overlay.visible{display:flex;}
+.ai-thinking-overlay .spinner{width:18px;height:18px;border-width:2px;border-top-color:var(--a-color);border-color:rgba(77,163,255,0.2);border-top-color:var(--a-color);}
+
+
+/* ── Contact footer ── */
+.contact-footer{
+  text-align:center;padding:1.4rem;margin-top:2rem;
+  border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  flex-wrap:wrap;
+}
+.contact-text{font-size:calc(12px * var(--fs-scale, 1));color:var(--muted);font-family:'DM Mono',monospace;}
+.contact-link{
+  font-size:calc(12px * var(--fs-scale, 1));color:var(--a-color);
+  font-family:'DM Mono',monospace;text-decoration:none;
+  border-bottom:1px solid transparent;transition:border-color 0.2s;
+}
+.contact-link:hover{border-bottom-color:var(--a-color);}
+
+
+/* ── Class & Leaderboard ── */
+.lb-btn{
+  position:fixed;top:1.2rem;left:1.2rem;z-index:10000;
+  padding:8px 14px;border-radius:8px;border:1px solid var(--border-hover);
+  background:var(--surface);color:var(--muted);font-family:var(--font-ui);
+  font-size:calc(12px * var(--fs-scale,1));font-weight:500;cursor:pointer;
+  display:flex;align-items:center;gap:7px;transition:all 0.2s;
+}
+.lb-btn:hover{color:var(--text);border-color:var(--text);}
+.lb-modal-overlay{display:none;position:fixed;inset:0;background:rgba(12,12,14,0.75);
+  backdrop-filter:blur(6px);z-index:11000;align-items:center;justify-content:center;}
+.lb-modal-overlay.open{display:flex;}
+.lb-modal{background:var(--surface);border:1px solid var(--border-hover);border-radius:16px;
+  width:540px;max-width:95vw;max-height:90vh;overflow-y:auto;padding:2rem;}
+.lb-modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;}
+.lb-modal-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;}
+.lb-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1;padding:2px 6px;transition:color 0.15s;}
+.lb-close:hover{color:var(--text);}
+.lb-tabs{display:flex;gap:6px;margin-bottom:1.5rem;background:var(--surface2);border-radius:8px;padding:4px;}
+.lb-tab{flex:1;padding:8px;border-radius:6px;border:none;background:transparent;color:var(--muted);
+  font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale,1));font-weight:500;cursor:pointer;transition:all 0.18s;}
+.lb-tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.3);}
+.lb-panel{display:none;}
+.lb-panel.active{display:block;}
+.lb-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+  padding:10px 14px;font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale,1));
+  color:var(--text);outline:none;margin-bottom:10px;transition:border-color 0.2s;}
+.lb-input:focus{border-color:var(--border-hover);}
+.lb-input::placeholder{color:var(--muted);}
+.lb-btn-primary{width:100%;padding:11px;border-radius:8px;border:none;background:var(--text);
+  color:var(--bg);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale,1));
+  font-weight:600;cursor:pointer;transition:opacity 0.2s;margin-bottom:8px;}
+.lb-btn-primary:hover{opacity:0.85;}
+.lb-btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+.lb-msg{font-size:calc(12px * var(--fs-scale,1));color:var(--muted);font-family:'DM Mono',monospace;
+  margin-top:8px;min-height:18px;text-align:center;}
+.lb-msg.success{color:var(--green);}
+.lb-msg.error{color:var(--red);}
+.lb-code-display{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+  padding:14px;text-align:center;margin:12px 0;}
+.lb-code-val{font-family:'DM Mono',monospace;font-size:calc(28px * var(--fs-scale,1));
+  font-weight:700;color:var(--a-color);letter-spacing:0.15em;}
+.lb-code-label{font-size:calc(11px * var(--fs-scale,1));color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace;}
+.lb-class-info{background:var(--a-bg);border:1px solid var(--a-border);border-radius:8px;
+  padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.lb-class-name{font-weight:600;font-size:calc(13px * var(--fs-scale,1));}
+.lb-class-code{font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale,1));color:var(--a-color);}
+.lb-leave-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:calc(11px * var(--fs-scale,1));
+  font-family:'DM Mono',monospace;transition:color 0.15s;text-decoration:underline;}
+.lb-leave-btn:hover{color:var(--red);}
+.lb-table{width:100%;border-collapse:collapse;margin-top:10px;}
+.lb-table th{font-family:'DM Mono',monospace;font-size:calc(10px * var(--fs-scale,1));
+  text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);padding:6px 8px;
+  border-bottom:1px solid var(--border);text-align:left;}
+.lb-table td{padding:10px 8px;border-bottom:1px solid var(--border);font-size:calc(13px * var(--fs-scale,1));}
+.lb-table tr:last-child td{border-bottom:none;}
+.lb-rank{font-family:'DM Mono',monospace;color:var(--muted);width:28px;}
+.lb-rank.gold{color:#f5c842;}
+.lb-rank.silver{color:#b0b8c1;}
+.lb-rank.bronze{color:#cd7f32;}
+.lb-name-cell{font-weight:600;}
+.lb-stat{font-family:'DM Mono',monospace;font-size:calc(12px * var(--fs-scale,1));color:var(--muted);}
+.lb-wins{color:var(--green);font-family:'DM Mono',monospace;font-weight:600;}
+.lb-empty{text-align:center;color:var(--muted);font-size:calc(12px * var(--fs-scale,1));
+  font-family:'DM Mono',monospace;padding:24px;border:1px dashed var(--border);border-radius:8px;margin-top:10px;}
+.lb-total{font-size:calc(11px * var(--fs-scale,1));color:var(--muted);font-family:'DM Mono',monospace;
+  margin-top:10px;text-align:right;}
+.class-active-bar{display:none;background:var(--a-bg);border:1px solid var(--a-border);
+  border-radius:8px;padding:8px 14px;margin-bottom:1rem;
+  font-size:calc(12px * var(--fs-scale,1));font-family:'DM Mono',monospace;color:var(--a-color);
+  align-items:center;justify-content:space-between;gap:10px;}
+.class-active-bar.visible{display:flex;}
+
+/* ── Header ── */
+header{text-align:center;padding:3rem 0 2.5rem;border-bottom:1px solid var(--border);margin-bottom:2.5rem;animation:fadeUp 0.6s ease both;}
+.logo-line{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:0.5rem;}
+.logo-mark{width:28px;height:28px;border:1.5px solid var(--a-color);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale, 1));color:var(--a-color);}
+h1{font-family:'Playfair Display',serif;font-size:clamp(2rem,5vw,3.2rem);font-weight:900;letter-spacing:-0.02em;line-height:1;background:linear-gradient(135deg,#f0ede8 40%,#7a7875);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.tagline{font-size:calc(12px * var(--fs-scale, 1));color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;margin-top:0.5rem;}
+
+/* ── Mode toggle ── */
+.mode-toggle{display:flex;margin:0 auto 2rem;width:fit-content;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px;animation:fadeUp 0.6s ease 0.08s both;}
+.mode-btn{padding:7px 20px;border-radius:7px;border:none;background:transparent;color:var(--muted);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background 0.2s,color 0.2s;}
+.mode-btn.active{background:var(--surface2);color:var(--text);}
+.mode-btn:hover:not(.active){color:var(--text);}
+
+/* ── Topic ── */
+.topic-setup{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.5rem;margin-bottom:1rem;animation:fadeUp 0.6s ease 0.12s both;}
+.setup-label{font-size:calc(11px * var(--fs-scale, 1));letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;font-family:'DM Mono',monospace;}
+.topic-row{display:flex;gap:10px;}
+.topic-input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;font-family:var(--font-ui);font-size:calc(14px * var(--fs-scale, 1));color:var(--text);outline:none;transition:border-color 0.2s;}
+.topic-input::placeholder{color:var(--muted);}
+.topic-input:focus{border-color:var(--border-hover);}
+.btn-set{padding:11px 20px;background:var(--text);color:var(--bg);border:none;border-radius:8px;font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:600;cursor:pointer;white-space:nowrap;transition:opacity 0.2s,transform 0.1s;}
+.btn-set:hover{opacity:0.88;}
+.btn-set:active{transform:scale(0.97);}
+.btn-set:disabled{opacity:0.35;cursor:default;}
+.topic-banner{display:none;margin-top:12px;padding:10px 14px;background:var(--surface2);border-radius:8px;font-size:calc(13px * var(--fs-scale, 1));color:var(--muted);border-left:3px solid var(--a-color);}
+.topic-banner.visible{display:block;}
+.topic-banner strong{color:var(--text);font-weight:500;}
+
+/* ── Round progress bar ── */
+.round-progress-wrap{display:none;margin-bottom:1.5rem;animation:fadeUp 0.4s ease;}
+.round-progress-wrap.visible{display:block;}
+.round-progress-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.round-current-label{font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale, 1));text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);}
+.round-current-name{font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:var(--text);}
+.round-pip-row{display:flex;gap:5px;}
+.round-pip{height:4px;border-radius:2px;flex:1;background:var(--surface2);transition:background 0.4s;}
+.round-pip.done{background:var(--a-color);}
+.round-pip.active{background:var(--text);}
+.round-submission-status{display:flex;gap:10px;margin-top:8px;}
+.sub-badge{font-size:calc(11px * var(--fs-scale, 1));font-family:'DM Mono',monospace;padding:3px 10px;border-radius:4px;opacity:0.4;transition:opacity 0.3s,background 0.3s;}
+.sub-badge.submitted{opacity:1;background:rgba(82,196,126,0.12);color:var(--green);border:1px solid rgba(82,196,126,0.25);}
+.sub-badge.waiting{background:var(--surface2);color:var(--muted);}
+#subBadgeA,#subBadgeB{border:1px solid var(--border);}
+
+/* ── Lock notice ── */
+.lock-notice{text-align:center;font-size:calc(12px * var(--fs-scale, 1));color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.05em;padding:0.6rem 0 1.4rem;display:none;animation:fadeUp 0.3s ease;}
+.lock-notice.visible{display:block;}
+
+/* ── Gate ── */
+.gate-section{transition:opacity 0.35s;}
+.gate-section.locked{opacity:0.28;pointer-events:none;user-select:none;}
+
+/* ── Controls bar ── */
+.controls-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:1.5rem;animation:fadeUp 0.6s ease 0.18s both;}
+.btn-control{padding:9px 16px;border-radius:8px;border:1px solid var(--border-hover);background:transparent;color:var(--text);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:500;cursor:pointer;display:flex;align-items:center;gap:7px;transition:background 0.2s,border-color 0.2s,color 0.2s,transform 0.1s;}
+.btn-control:hover{background:var(--surface2);}
+.btn-control:active{transform:scale(0.97);}
+.btn-end{border-color:rgba(224,92,92,0.35);color:var(--red);}
+.btn-end:hover{background:rgba(224,92,92,0.08);border-color:rgba(224,92,92,0.5);}
+
+/* ── Arena ── */
+.arena{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:1.5rem;animation:fadeUp 0.6s ease 0.22s both;}
+.debater-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem;transition:border-color 0.3s;position:relative;overflow:hidden;}
+.debater-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:0;transition:opacity 0.3s;}
+.debater-card.side-a::before{background:var(--a-color);}
+.debater-card.side-b::before{background:var(--b-color);}
+.debater-card.active-recorder::before{opacity:1;}
+.debater-card.active-recorder.side-a{border-color:var(--a-border);}
+.debater-card.active-recorder.side-b{border-color:var(--b-border);}
+.debater-card.submitted-round{box-shadow:0 0 0 1.5px rgba(82,196,126,0.3);}
+.debater-head{display:flex;align-items:center;gap:12px;margin-bottom:1.2rem;}
+.avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-size:calc(17px * var(--fs-scale, 1));font-weight:700;flex-shrink:0;transition:box-shadow 0.3s;}
+.avatar-a{background:var(--a-bg);color:var(--a-color);border:1px solid var(--a-border);}
+.avatar-b{background:var(--b-bg);color:var(--b-color);border:1px solid var(--b-border);}
+.active-recorder.side-a .avatar{box-shadow:0 0 0 3px rgba(77,163,255,0.2);}
+.active-recorder.side-b .avatar{box-shadow:0 0 0 3px rgba(255,140,66,0.2);}
+.debater-name-wrap{display:flex;align-items:center;gap:5px;margin-bottom:2px;}
+.debater-name{font-size:calc(16px * var(--fs-scale, 1));font-weight:600;outline:none;border-bottom:1px dashed transparent;transition:border-color 0.2s;min-width:10px;max-width:150px;white-space:nowrap;overflow:hidden;cursor:text;}
+.debater-name:hover{border-color:var(--subtle);}
+.debater-name:focus{border-color:var(--border-hover);}
+.name-edit-icon{flex-shrink:0;color:var(--subtle);cursor:pointer;transition:color 0.15s;line-height:1;}
+.name-edit-icon:hover{color:var(--muted);}
+.debater-round{font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale, 1));color:var(--muted);}
+
+/* ── Score tiles ── */
+.scores-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px;transition:opacity 0.3s,filter 0.3s;}
+.scores-grid.blur-scores{opacity:0;filter:blur(8px);pointer-events:none;}
+.score-tile{background:var(--surface2);border-radius:8px;padding:8px 10px;}
+.score-tile-label{font-family:'DM Mono',monospace;font-size:calc(10px * var(--fs-scale, 1));color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:3px;}
+.score-tile-val{font-family:'DM Mono',monospace;font-size:calc(22px * var(--fs-scale, 1));font-weight:500;color:var(--text);line-height:1;}
+.score-tile-val.pending{font-size:calc(16px * var(--fs-scale, 1));color:var(--subtle);}
+.score-tile-val.scored{animation:popIn 0.3s cubic-bezier(0.34,1.56,0.64,1);}
+@keyframes popIn{from{transform:scale(0.7);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+/* ── Transcript ── */
+.transcript-wrap{margin-bottom:10px;}
+.transcript{min-height:64px;max-height:100px;overflow-y:auto;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:calc(13px * var(--fs-scale, 1));line-height:1.65;color:var(--muted);transition:border-color 0.2s,color 0.2s;}
+.transcript.live{color:var(--text);}
+.transcript.live.side-a{border-color:var(--a-border);}
+.transcript.live.side-b{border-color:var(--b-border);}
+
+/* ── Feedback ── */
+.feedback{font-size:calc(12px * var(--fs-scale, 1));color:var(--muted);line-height:1.6;margin-bottom:14px;display:none;}
+.feedback.has-content{color:#a0a89c;}
+.err-msg{color:var(--red)!important;display:block!important;}
+
+/* ── Voice btn ── */
+.btn-record{width:100%;padding:11px;border-radius:8px;border:1px solid var(--border-hover);background:transparent;color:var(--text);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background 0.2s,border-color 0.2s,color 0.2s,transform 0.1s;}
+.btn-record:hover{background:var(--surface2);}
+.btn-record:active{transform:scale(0.98);}
+.btn-record.is-recording{background:rgba(224,92,92,0.1);border-color:rgba(224,92,92,0.4);color:var(--red);}
+.btn-record.is-grading{opacity:0.5;cursor:default;pointer-events:none;}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:blink 1s ease infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.25}}
+
+/* ── Text input ── */
+.text-input-wrap{display:none;}
+body.text-mode .text-input-wrap{display:block;}
+.debate-textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));color:var(--text);resize:vertical;min-height:72px;max-height:160px;outline:none;line-height:1.6;transition:border-color 0.2s;margin-bottom:8px;}
+.debate-textarea::placeholder{color:var(--subtle);}
+.debate-textarea.side-a:focus{border-color:var(--a-border);}
+.debate-textarea.side-b:focus{border-color:var(--b-border);}
+.btn-submit{width:100%;padding:11px;border-radius:8px;border:1px solid var(--border-hover);background:transparent;color:var(--text);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background 0.2s,border-color 0.2s,transform 0.1s;}
+.btn-submit:hover{background:var(--surface2);}
+.btn-submit:active{transform:scale(0.98);}
+.btn-submit.is-grading{opacity:0.5;cursor:default;pointer-events:none;}
+
+/* Mode visibility */
+body.voice-mode .text-only{display:none!important;}
+body.text-mode  .voice-only{display:none!important;}
+
+/* ── Scoreboard ── */
+.scoreboard{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem;margin-bottom:1.5rem;animation:fadeUp 0.6s ease 0.28s both;transition:filter 0.3s,opacity 0.3s;}
+.scoreboard.blur-scores{filter:blur(10px);opacity:0.3;pointer-events:none;}
+.scoreboard-title{font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale, 1));text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:1.2rem;}
+.score-row{display:grid;grid-template-columns:90px 1fr 56px;align-items:center;gap:14px;margin-bottom:12px;}
+.score-row:last-child{margin-bottom:0;}
+.row-label{font-size:calc(13px * var(--fs-scale, 1));font-weight:600;}
+.row-label.side-a{color:var(--a-color);}
+.row-label.side-b{color:var(--b-color);}
+.bar-track{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;transition:width 0.6s cubic-bezier(0.22,1,0.36,1);width:0%;}
+.bar-a{background:var(--a-color);}
+.bar-b{background:var(--b-color);}
+.row-score{font-family:'DM Mono',monospace;font-size:calc(20px * var(--fs-scale, 1));font-weight:500;text-align:right;}
+.winner-tag{display:inline-block;font-size:calc(10px * var(--fs-scale, 1));font-family:'DM Mono',monospace;padding:2px 7px;border-radius:4px;background:rgba(82,196,126,0.12);color:var(--green);border:1px solid rgba(82,196,126,0.25);margin-left:6px;vertical-align:middle;}
+
+/* ── Argument log ── */
+.log-section{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem;animation:fadeUp 0.6s ease 0.34s both;}
+.log-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+.log-title{font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale, 1));text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);}
+.log-hint-text{font-size:calc(10px * var(--fs-scale, 1));color:var(--subtle);margin-left:8px;font-family:'DM Mono',monospace;}
+.log-count{font-family:'DM Mono',monospace;font-size:calc(11px * var(--fs-scale, 1));color:var(--muted);}
+.log-empty{font-size:calc(13px * var(--fs-scale, 1));color:var(--subtle);text-align:center;padding:1.5rem 0;}
+.log-round-divider{font-family:'DM Mono',monospace;font-size:calc(10px * var(--fs-scale, 1));text-transform:uppercase;letter-spacing:0.1em;color:var(--subtle);padding:10px 0 4px;border-top:1px solid var(--border);margin-top:4px;}
+.log-item{border-top:1px solid var(--border);padding:12px 0;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;animation:fadeUp 0.3s ease;}
+.log-badge{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-size:calc(11px * var(--fs-scale, 1));font-weight:700;flex-shrink:0;margin-top:2px;}
+.badge-a{background:var(--a-bg);color:var(--a-color);}
+.badge-b{background:var(--b-bg);color:var(--b-color);}
+.log-body{min-width:0;}
+.log-text{font-size:calc(13px * var(--fs-scale, 1));line-height:1.6;color:var(--muted);word-break:break-word;}
+.log-expand-btn{margin-top:5px;font-size:calc(11px * var(--fs-scale, 1));font-family:'DM Mono',monospace;color:var(--subtle);background:none;border:none;cursor:pointer;padding:0;text-align:left;transition:color 0.15s;}
+.log-expand-btn:hover{color:var(--muted);}
+.log-scores{font-family:'DM Mono',monospace;font-size:calc(10px * var(--fs-scale, 1));color:var(--subtle);display:flex;flex-direction:column;gap:2px;text-align:right;white-space:nowrap;}
+
+/* ── Modal ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(12,12,14,0.88);backdrop-filter:blur(8px);z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border-hover);border-radius:20px;padding:2.5rem;max-width:480px;width:90%;animation:fadeUp 0.35s ease;}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.7rem;font-weight:900;margin-bottom:0.3rem;}
+.modal-topic{font-size:calc(13px * var(--fs-scale, 1));color:var(--muted);margin-bottom:2rem;}
+.modal-winner{text-align:center;padding:1.5rem;background:var(--surface2);border-radius:12px;margin-bottom:1.5rem;border:1px solid var(--border);}
+.modal-winner-label{font-size:calc(11px * var(--fs-scale, 1));font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:8px;}
+.modal-winner-name{font-family:'Playfair Display',serif;font-size:2rem;font-weight:900;}
+.modal-winner-score{font-family:'DM Mono',monospace;font-size:calc(13px * var(--fs-scale, 1));color:var(--muted);margin-top:6px;}
+.modal-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:2rem;}
+.modal-stat{background:var(--surface2);border-radius:10px;padding:12px;}
+.modal-stat-label{font-size:calc(11px * var(--fs-scale, 1));font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:4px;}
+.modal-stat-val{font-family:'DM Mono',monospace;font-size:calc(20px * var(--fs-scale, 1));font-weight:500;}
+.col-a{color:var(--a-color);}.col-b{color:var(--b-color);}
+.modal-actions{display:flex;gap:10px;}
+.btn-modal{flex:1;padding:11px;border-radius:8px;font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:600;cursor:pointer;transition:opacity 0.2s,transform 0.1s;}
+.btn-modal:active{transform:scale(0.97);}
+.btn-modal-primary{background:var(--text);color:var(--bg);border:none;}
+.btn-modal-primary:hover{opacity:0.88;}
+.btn-modal-secondary{background:transparent;color:var(--text);border:1px solid var(--border-hover);}
+.btn-modal-secondary:hover{background:var(--surface2);}
+
+/* ── Round breakdown in modal ── */
+.modal-breakdown{margin-bottom:1.5rem;}
+.breakdown-title{font-family:'DM Mono',monospace;font-size:calc(10px * var(--fs-scale, 1));text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.breakdown-table{width:100%;border-collapse:collapse;font-size:calc(12px * var(--fs-scale, 1));}
+.breakdown-table th{font-family:'DM Mono',monospace;font-size:calc(10px * var(--fs-scale, 1));text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);padding:5px 8px;text-align:left;border-bottom:1px solid var(--border);}
+.breakdown-table td{padding:7px 8px;border-bottom:1px solid var(--border);color:var(--muted);vertical-align:top;}
+.breakdown-table tr:last-child td{border-bottom:none;}
+.breakdown-table .round-cell{color:var(--text);font-weight:500;white-space:nowrap;}
+.breakdown-table .score-cell-a{color:var(--a-color);font-family:'DM Mono',monospace;font-weight:500;}
+.breakdown-table .score-cell-b{color:var(--b-color);font-family:'DM Mono',monospace;font-weight:500;}
+.breakdown-table .best-round{background:rgba(82,196,126,0.06);}
+.credibility-flag{font-size:calc(11px * var(--fs-scale, 1));font-family:'DM Mono',monospace;color:var(--red);line-height:1.4;flex:1;}
+.credibility-flag:empty{display:none;}
+.score-tile-val.low-cred{color:var(--red)!important;}
+.originality-flag{font-size:calc(11px * var(--fs-scale, 1));font-family:'DM Mono',monospace;color:#c084fc;line-height:1.4;flex:1;}
+.originality-flag:empty{display:none;}
+.score-tile-val.low-orig{color:#c084fc!important;}
+.btn-export{width:100%;margin-bottom:10px;padding:10px;border-radius:8px;border:1px solid var(--border-hover);background:transparent;color:var(--text);font-family:var(--font-ui);font-size:calc(13px * var(--fs-scale, 1));font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background 0.2s,border-color 0.2s;}
+.btn-export:hover{background:var(--surface2);}
+
+/* ── Print styles for export ── */
+@media print{
+  body *{visibility:hidden;}
+  #printArea,#printArea *{visibility:visible;}
+  #printArea{position:fixed;inset:0;background:#fff;color:#000;padding:2rem;font-family:Georgia,serif;}
+}
+
+footer{text-align:center;padding-top:3rem;font-size:calc(11px * var(--fs-scale, 1));color:var(--subtle);font-family:'DM Mono',monospace;letter-spacing:0.05em;animation:fadeUp 0.6s ease 0.4s both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+@keyframes spin{to{transform:rotate(360deg);}}
+@keyframes spinnerPulse{0%,100%{opacity:1}50%{opacity:0.5;}}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.15);border-top-color:var(--text);border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0;}.btn-record.is-grading .spinner,.btn-submit.is-grading .spinner{border-top-color:currentColor;}
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--subtle);border-radius:2px;}
+@media(max-width:640px){.arena{grid-template-columns:1fr;}.controls-bar{justify-content:center;}h1{font-size:2rem;}.settings-drawer{width:100%;max-width:100%;}}
+</style>
+</head>
+<body class="voice-mode">
+
+<!-- ── Settings overlay + drawer ── -->
+<div class="settings-overlay" id="settingsOverlay" onclick="toggleSettings()"></div>
+<div class="settings-drawer" id="settingsDrawer">
+  <div class="drawer-header">
+    <div class="drawer-title">Settings</div>
+    <button class="drawer-close" onclick="toggleSettings()">×</button>
+  </div>
+
+  <!-- Appearance -->
+  <div class="setting-section">
+    <div class="setting-section-title">Appearance</div>
+    <div class="setting-row">
+      <div class="setting-label">Font</div>
+      <select class="setting-select" id="fontSelect" onchange="applyFont(this.value)">
+        <option value="'Figtree',sans-serif">Figtree (default)</option>
+        <option value="'Merriweather',serif">Merriweather</option>
+        <option value="Georgia,serif">Georgia</option>
+        <option value="'Playfair Display',serif">Playfair Display</option>
+        <option value="'DM Mono',monospace">DM Mono</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">Font size — <span id="fontSizeLabel">14px</span></div>
+      <div class="font-size-row">
+        <span class="font-size-val" style="font-size:11px">A</span>
+        <input type="range" class="slider" id="fontSizeSlider" min="12" max="20" value="14" oninput="applyFontSize(this.value)"/>
+        <span class="font-size-val" style="font-size:17px">A</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Opponent -->
+  <div class="setting-section">
+    <div class="setting-section-title">AI Opponent</div>
+    <div class="setting-label">Choose a difficulty level to have Claude debate as one of the debaters. Leave off for human vs human.</div>
+    <div class="bot-level-row">
+      <div class="bot-level-btn" id="botBtnNovice" onclick="setBotLevel('novice')">
+        <span class="bot-icon">🎓</span>
+        <div class="bot-level-info">
+          <span class="bot-level-name">Novice</span>
+          <span class="bot-level-desc">Basic arguments, conversational tone</span>
+        </div>
+      </div>
+      <div class="bot-level-btn" id="botBtnIntermediate" onclick="setBotLevel('intermediate')">
+        <span class="bot-icon">⚡</span>
+        <div class="bot-level-info">
+          <span class="bot-level-name">Intermediate</span>
+          <span class="bot-level-desc">Structured reasoning with evidence</span>
+        </div>
+      </div>
+      <div class="bot-level-btn" id="botBtnExpert" onclick="setBotLevel('expert')">
+        <span class="bot-icon">🏆</span>
+        <div class="bot-level-info">
+          <span class="bot-level-name">Expert</span>
+          <span class="bot-level-desc">Sharp logic, direct rebuttals</span>
+        </div>
+      </div>
+    </div>
+    <button class="bot-off-btn" onclick="setBotLevel(null)">Disable AI Opponent</button>
+    <div class="bot-thinking" id="botThinkingMsg"></div>
+  </div>
+
+  <!-- Rounds -->
+  <div class="setting-section">
+    <div class="setting-section-title">Debate Rounds</div>
+    <div class="rounds-list" id="roundsList"></div>
+    <button class="btn-add-round" onclick="addRoundInput()">+ Add round</button>
+    <div class="round-legend"><span></span>Red border = final round — triggers end of debate automatically</div>
+    <button class="btn-apply-rounds" onclick="applyRounds()">Apply rounds</button>
+  </div>
+</div>
+
+<button class="lb-btn" id="lbBtn" onclick="openLbModal()" title="Class Leaderboard">
+  <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="1" y="7" width="3" height="5" rx="1" fill="currentColor" opacity="0.5"/><rect x="5" y="4" width="3" height="8" rx="1" fill="currentColor" opacity="0.75"/><rect x="9" y="1" width="3" height="11" rx="1" fill="currentColor"/></svg>
+  Leaderboard
+</button>
+<button class="gear-btn" id="gearBtn" onclick="toggleSettings()" title="Settings">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 10a2 2 0 100-4 2 2 0 000 4z" fill="currentColor" opacity="0.7"/><path d="M13.3 9.2l.9-.5a.6.6 0 000-1.4l-.9-.5a5.5 5.5 0 00-.5-1.2l.4-1a.6.6 0 00-1-.9l-.9.5a5.5 5.5 0 00-1.2-.5l-.5-1a.6.6 0 00-1.2 0l-.5 1a5.5 5.5 0 00-1.2.5l-1-.4a.6.6 0 00-.9 1l.5 1a5.5 5.5 0 00-.5 1.2l-1 .5a.6.6 0 000 1.2l1 .5a5.5 5.5 0 00.5 1.2l-.5 1a.6.6 0 001 .9l1-.5a5.5 5.5 0 001.2.5l.5 1a.6.6 0 001.2 0l.5-1a5.5 5.5 0 001.2-.5l1 .5a.6.6 0 00.9-1l-.5-1a5.5 5.5 0 00.5-1.2z" stroke="currentColor" stroke-width="1" fill="none"/></svg>
+  </button>
+
+<div class="app">
+  <header>
+    <div class="logo-line"><div class="logo-mark">IQ</div></div>
+    <h1>DebateIQ</h1>
+    <p class="tagline">Real-Time AI Debate Judge</p>
+  </header>
+
+  <!-- Mode toggle -->
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="modeBtnVoice" onclick="setMode('voice')">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="4" y="1" width="5" height="7" rx="2.5" fill="currentColor" opacity="0.35"/><rect x="5" y="1" width="3" height="7" rx="1.5" fill="currentColor"/><path d="M2 7c0 2.5 9 2.5 9 0" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" fill="none"/><line x1="6.5" y1="9.5" x2="6.5" y2="12" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+      Voice
+    </button>
+    <button class="mode-btn" id="modeBtnText" onclick="setMode('text')">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="1" y="2" width="11" height="1.5" rx="0.75" fill="currentColor"/><rect x="1" y="5.75" width="8" height="1.5" rx="0.75" fill="currentColor"/><rect x="1" y="9.5" width="6" height="1.5" rx="0.75" fill="currentColor"/></svg>
+      Text
+    </button>
+  </div>
+
+  <!-- Class active bar -->
+  <div class="class-active-bar" id="classActiveBar">
+    <span id="classActiveLabel">📚 Class: <strong id="classActiveName"></strong> &nbsp;·&nbsp; <span id="classActiveCode"></span></span>
+    <button class="lb-leave-btn" onclick="leaveClass()">Leave class</button>
+  </div>
+
+  <!-- Topic -->
+  <div class="topic-setup">
+    <div class="setup-label">Debate topic</div>
+    <div class="topic-row">
+      <input class="topic-input" id="topicInput" type="text" placeholder="Enter a topic to unlock the debate…"/>
+      <button class="btn-set" id="btnSet" onclick="setTopic()">Set topic</button>
+    </div>
+    <div class="topic-banner" id="topicBanner"></div>
+  </div>
+<!-- Lock notice -->
+  <div class="lock-notice visible" id="lockNotice">⟠ Set a debate topic above to begin</div>
+
+  <!-- Gate -->
+  <div class="gate-section locked" id="gateSection">
+
+    <!-- Round progress -->
+    <div class="round-progress-wrap" id="roundProgressWrap">
+      <div class="round-progress-header">
+        <div>
+          <div class="round-current-label">Current Round</div>
+          <div class="round-current-name" id="roundCurrentName">—</div>
+        </div>
+        <div>
+          <div class="round-current-label" style="text-align:right">Round</div>
+          <div class="round-current-name" id="roundCounter" style="text-align:right;color:var(--muted);">1 / 5</div>
+        </div>
+      </div>
+      <div class="round-pip-row" id="roundPips"></div>
+      <div class="round-submission-status">
+        <div class="sub-badge waiting" id="subBadgeA">A: waiting</div>
+        <div class="sub-badge waiting" id="subBadgeB">B: waiting</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-bar">
+      <button class="btn-control btn-end" onclick="endDebate()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="2" y="2" width="9" height="9" rx="1.5" fill="currentColor" opacity="0.25"/><rect x="3.5" y="3.5" width="6" height="6" rx="1" fill="currentColor"/></svg>
+        End Debate
+      </button>
+      <button class="btn-control" id="btnToggleScores" onclick="toggleScores()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5C1.5 6.5 3.5 3 6.5 3s5 3.5 5 3.5-2 3.5-5 3.5-5-3.5-5-3.5z" stroke="currentColor" stroke-width="1.1" fill="none"/><circle cx="6.5" cy="6.5" r="1.5" fill="currentColor"/></svg>
+        Hide Scores
+      </button>
+      <button class="btn-control" id="btnToggleHints" onclick="toggleHints()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.1" fill="none"/><line x1="6.5" y1="5.5" x2="6.5" y2="9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="6.5" cy="3.8" r="0.7" fill="currentColor"/></svg>
+        Show Hints
+      </button>
+    </div>
+
+    <!-- Arena -->
+    <div class="arena">
+      <!-- A -->
+      <div class="debater-card side-a" id="cardA">
+        <div class="debater-head">
+          <div class="avatar avatar-a">A</div>
+          <div>
+            <div class="debater-name-wrap">
+              <span class="debater-name" id="nameA" contenteditable="true" spellcheck="false">Debater A</span>
+              <svg class="name-edit-icon" width="11" height="11" viewBox="0 0 11 11" fill="none" onclick="document.getElementById('nameA').focus()"><path d="M7.5 1.5l2 2-6 6H1.5v-2l6-6z" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill="none"/></svg>
+            </div>
+            <div class="debater-round" id="roundA">—</div>
+          </div>
+        </div>
+        <div class="scores-grid" id="scoresGridA">
+          <div class="score-tile"><div class="score-tile-label">Logic</div><div class="score-tile-val pending" id="sA-logic">—</div></div>
+          <div class="score-tile"><div class="score-tile-label">Evidence</div><div class="score-tile-val pending" id="sA-evidence">—</div></div>
+          <div class="score-tile"><div class="score-tile-label">Delivery</div><div class="score-tile-val pending" id="sA-delivery">—</div></div>
+          <div class="score-tile"><div class="score-tile-label">Rebuttal</div><div class="score-tile-val pending" id="sA-rebuttal">—</div></div>
+          <div class="score-tile" style="grid-column:span 2;"><div class="score-tile-label">Credibility</div><div style="display:flex;align-items:center;gap:10px;"><div class="score-tile-val pending" id="sA-credibility">—</div><div class="credibility-flag" id="flagA"></div></div></div>
+          <div class="score-tile" style="grid-column:span 2;"><div class="score-tile-label">Originality</div><div style="display:flex;align-items:center;gap:10px;"><div class="score-tile-val pending" id="sA-originality">—</div><div class="originality-flag" id="origFlagA"></div></div></div>
+        </div>
+        <div class="transcript-wrap voice-only">
+          <div class="transcript" id="transcriptA">Transcript will appear here as you speak…</div>
+        </div>
+        <div class="text-input-wrap text-only">
+          <textarea class="debate-textarea side-a" id="textareaA" placeholder="Type your argument… (Ctrl+Enter to submit)"></textarea>
+          <button class="btn-submit text-only" id="btnSubmitA" onclick="submitText('A')">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 6.5h9M7.5 3l3.5 3.5-3.5 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Submit argument
+          </button>
+        </div>
+        <div class="feedback" id="feedbackA"></div>
+        <button class="btn-record voice-only" id="btnA" onclick="toggleRecord('A')">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" fill="currentColor" opacity="0.3"/><circle cx="7" cy="7" r="2.5" fill="currentColor"/></svg>
+          Start speaking
+        </button>
+      </div>
+
+      <!-- B -->
+      <div class="debater-card side-b" id="cardB">
+        <div class="debater-head">
+          <div class="avatar avatar-b">B</div>
+          <div>
+            <div class="debater-name-wrap">
+              <span class="debater-name" id="nameB" contenteditable="true" spellcheck="false">Debater B</span>
+              <svg class="name-edit-icon" width="11" height="11" viewBox="0 0 11 11" fill="none" onclick="document.getElementById('nameB').focus()"><path d="M7.5 1.5l2 2-6 6H1.5v-2l6-6z" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill="none"/></svg>
+            </div>
+            <div class="debater-round" id="roundB">—</div>
+          </div>
+        </div>
+        <div class="scores-grid" id="scoresGridB">
+          <div class="score-tile"><div class="score-tile-label">Logic</div><div class="score-tile-val pending" id="sB-logic">—</div></div>
+          <div class="score-tile"><div class="score-tile-label">Evidence</div><div class="score-tile-val pending" id="sB-evidence">—</div></div>
+          <div class="score-tile"><div class="score-tile-label">Delivery</div><div class="score-tile-val pending" id="sB-delivery">—</div></div>
+          <div class="score-tile"><div class="score-tile-label">Rebuttal</div><div class="score-tile-val pending" id="sB-rebuttal">—</div></div>
+          <div class="score-tile" style="grid-column:span 2;"><div class="score-tile-label">Credibility</div><div style="display:flex;align-items:center;gap:10px;"><div class="score-tile-val pending" id="sB-credibility">—</div><div class="credibility-flag" id="flagB"></div></div></div>
+          <div class="score-tile" style="grid-column:span 2;"><div class="score-tile-label">Originality</div><div style="display:flex;align-items:center;gap:10px;"><div class="score-tile-val pending" id="sB-originality">—</div><div class="originality-flag" id="origFlagB"></div></div></div>
+        </div>
+        <div class="ai-thinking-overlay" id="aiThinkingOverlay">
+          <span class="spinner"></span>
+          <span id="aiThinkingText">AI is thinking…</span>
+        </div>
+        <div class="transcript-wrap voice-only">
+          <div class="transcript" id="transcriptB">Transcript will appear here as you speak…</div>
+        </div>
+        <div class="text-input-wrap text-only">
+          <textarea class="debate-textarea side-b" id="textareaB" placeholder="Type your argument… (Ctrl+Enter to submit)"></textarea>
+          <button class="btn-submit text-only" id="btnSubmitB" onclick="submitText('B')">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 6.5h9M7.5 3l3.5 3.5-3.5 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Submit argument
+          </button>
+        </div>
+        <div class="feedback" id="feedbackB"></div>
+        <button class="btn-record voice-only" id="btnB" onclick="toggleRecord('B')">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" fill="currentColor" opacity="0.3"/><circle cx="7" cy="7" r="2.5" fill="currentColor"/></svg>
+          Start speaking
+        </button>
+      </div>
+    </div>
+
+    <!-- Scoreboard -->
+    <div class="scoreboard" id="scoreboard">
+      <div class="scoreboard-title">Total Points (cumulative)</div>
+      <div class="score-row">
+        <div class="row-label side-a" id="labelA">Debater A <span id="winnerA" class="winner-tag" style="display:none">LEADING</span></div>
+        <div class="bar-track"><div class="bar-fill bar-a" id="barA"></div></div>
+        <div class="row-score" style="color:var(--a-color)" id="totalA">0</div>
+      </div>
+      <div class="score-row">
+        <div class="row-label side-b" id="labelB">Debater B <span id="winnerB" class="winner-tag" style="display:none">LEADING</span></div>
+        <div class="bar-track"><div class="bar-fill bar-b" id="barB"></div></div>
+        <div class="row-score" style="color:var(--b-color)" id="totalB">0</div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="log-section">
+      <div class="log-header">
+        <div class="log-title">Argument Log <span class="log-hint-text">— click to expand</span></div>
+        <div class="log-count" id="logCount">0 arguments</div>
+      </div>
+      <div id="argLog"><div class="log-empty">No arguments yet. Start the debate above.</div></div>
+    </div>
+
+  </div><!-- /gate -->
+
+  <footer>
+    <div>Powered by Claude AI &mdash; DebateIQ &copy; 2025</div>
+    <div class="contact-footer">
+      <span class="contact-text">Found a bug or have feedback?</span>
+      <a class="contact-link" href="mailto:amnelijah01010@gmail.com">amnelijah01010@gmail.com</a>
+    </div>
+  </footer>
+</div>
+
+<!-- End Debate Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-title">Debate Over</div>
+    <div class="modal-topic" id="modalTopic"></div>
+    <div class="modal-winner">
+      <div class="modal-winner-label">Winner</div>
+      <div class="modal-winner-name" id="modalWinnerName">—</div>
+      <div class="modal-winner-score" id="modalWinnerScore"></div>
+    </div>
+    <div class="modal-stats">
+      <div class="modal-stat"><div class="modal-stat-label" id="mlA">Debater A Score</div><div class="modal-stat-val col-a" id="modalScoreA">0</div></div>
+      <div class="modal-stat"><div class="modal-stat-label" id="mlB">Debater B Score</div><div class="modal-stat-val col-b" id="modalScoreB">0</div></div>
+      <div class="modal-stat"><div class="modal-stat-label" id="mlRA">A Rounds</div><div class="modal-stat-val col-a" id="modalRoundsA">0</div></div>
+      <div class="modal-stat"><div class="modal-stat-label" id="mlRB">B Rounds</div><div class="modal-stat-val col-b" id="modalRoundsB">0</div></div>
+    </div>
+    <!-- Round-by-round breakdown -->
+    <div class="modal-breakdown">
+      <div class="breakdown-title">Round-by-Round Breakdown</div>
+      <table class="breakdown-table">
+        <thead><tr><th>Round</th><th id="bhdA">Debater A</th><th id="bhdB">Debater B</th><th>Best</th></tr></thead>
+        <tbody id="breakdownBody"></tbody>
+      </table>
+    </div>
+    <button class="btn-export" onclick="exportSummary()">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v7M4 6l2.5 2.5L9 6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.5 9.5v1a1 1 0 001 1h9a1 1 0 001-1v-1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      Download Summary (PDF)
+    </button>
+    <div class="modal-actions">
+      <button class="btn-modal btn-modal-secondary" onclick="closeModal()">Back to Debate</button>
+      <button class="btn-modal btn-modal-primary" onclick="resetDebate()">New Debate</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ────────────────────────────────────────────
+   STATE
+──────────────────────────────────────────── */
+const DEFAULT_ROUNDS = ['Opening','Rebuttal','Crossfire','Rebuttal 2','Closing'];
+
+const state = {
+  topic:'', recording:null, recognition:null,
+  scoresVisible:true, hintsVisible:true, logCount:0,
+  rounds:[...DEFAULT_ROUNDS],
+  currentRoundIdx:0,
+  roundSubmissions:{ A:false, B:false },
+  debateEnded:false,
+  botLevel:null, // null | 'novice' | 'intermediate' | 'expert'
+  botSide:'B',  // Bot always plays as B
+  A:{ scores:[], transcript:'', allTranscripts:[] },
+  B:{ scores:[], transcript:'', allTranscripts:[] }
+};
+
+/* ────────────────────────────────────────────
+   SETTINGS DRAWER
+──────────────────────────────────────────── */
+function toggleSettings(){
+  const open = document.getElementById('settingsDrawer').classList.toggle('open');
+  document.getElementById('settingsOverlay').classList.toggle('open', open);
+  document.getElementById('gearBtn').classList.toggle('open', open);
+}
+function applyFont(val){
+  document.documentElement.style.setProperty('--font-ui', val);
+}
+function applyFontSize(val){
+  const px = parseInt(val);
+  const scale = px / 14;
+  document.documentElement.style.setProperty('--fs-scale', scale);
+  document.getElementById('fontSizeLabel').textContent = px+'px';
+}
+
+/* ── Round inputs in settings ── */
+function renderRoundInputs(){
+  const list = document.getElementById('roundsList');
+  list.innerHTML = '';
+  state.rounds.forEach((name, i) => {
+    const isLast = i === state.rounds.length - 1;
+    const row = document.createElement('div');
+    row.className = 'round-item';
+    row.innerHTML =
+      '<span class="round-num">'+(i+1)+'.</span>'+
+      '<input type="text" class="round-input'+(isLast?' last-round':'')+'" value="'+escHtml(name)+'" placeholder="Round name" oninput="onRoundInputChange()" data-idx="'+i+'"/>'+
+      (state.rounds.length > 1 ? '<button class="round-del" onclick="removeRound('+i+')" title="Remove">×</button>' : '');
+    list.appendChild(row);
+  });
+}
+function onRoundInputChange(){
+  // Re-style last input as final round
+  const inputs = document.querySelectorAll('.round-input');
+  inputs.forEach((inp,i) => {
+    inp.classList.toggle('last-round', i === inputs.length-1);
+  });
+}
+function addRoundInput(){
+  state.rounds.push('Round '+(state.rounds.length+1));
+  renderRoundInputs();
+}
+function removeRound(idx){
+  if(state.rounds.length <= 1) return;
+  state.rounds.splice(idx,1);
+  renderRoundInputs();
+}
+function applyRounds(){
+  const inputs = document.querySelectorAll('.round-input');
+  const names = Array.from(inputs).map(i => i.value.trim() || ('Round '+(+i.dataset.idx+1)));
+  state.rounds = names;
+  renderRoundInputs();
+  // Reset round progress if debate not started
+  if(!state.debateEnded){
+    state.currentRoundIdx = 0;
+    state.roundSubmissions = {A:false,B:false};
+    renderRoundProgress();
+    updateRoundLabels();
+  }
+  toggleSettings();
+}
+
+// Init round inputs on load
+renderRoundInputs();
+
+/* ────────────────────────────────────────────
+   ROUND PROGRESS
+──────────────────────────────────────────── */
+function renderRoundProgress(){
+  const wrap = document.getElementById('roundProgressWrap');
+  wrap.classList.add('visible');
+  const rounds = state.rounds;
+  const idx = state.currentRoundIdx;
+  document.getElementById('roundCurrentName').textContent = rounds[idx] || '—';
+  document.getElementById('roundCounter').textContent = (idx+1)+' / '+rounds.length;
+  // Pips
+  const pips = document.getElementById('roundPips');
+  pips.innerHTML = '';
+  rounds.forEach((_,i) => {
+    const pip = document.createElement('div');
+    pip.className = 'round-pip' + (i < idx ? ' done' : i === idx ? ' active' : '');
+    pips.appendChild(pip);
+  });
+  // Sub badges
+  updateSubBadges();
+}
+
+function updateSubBadges(){
+  const nA = getName('A'), nB = getName('B');
+  const bA = document.getElementById('subBadgeA');
+  const bB = document.getElementById('subBadgeB');
+  bA.textContent = nA + ': ' + (state.roundSubmissions.A ? '✓ done' : 'waiting');
+  bA.className = 'sub-badge ' + (state.roundSubmissions.A ? 'submitted' : 'waiting');
+  bB.textContent = nB + ': ' + (state.roundSubmissions.B ? '✓ done' : 'waiting');
+  bB.className = 'sub-badge ' + (state.roundSubmissions.B ? 'submitted' : 'waiting');
+}
+
+function updateRoundLabels(){
+  const roundName = state.rounds[state.currentRoundIdx] || '—';
+  document.getElementById('roundA').textContent = roundName;
+  document.getElementById('roundB').textContent = roundName;
+}
+
+function advanceRound(){
+  const isLastRound = state.currentRoundIdx === state.rounds.length - 1;
+  if(isLastRound){
+    // Auto end debate after a short delay so last scores can render
+    setTimeout(() => endDebate(), 600);
+    return;
+  }
+  // Add round divider to log
+  addLogRoundDivider(state.rounds[state.currentRoundIdx]);
+  state.currentRoundIdx++;
+  state.roundSubmissions = {A:false, B:false};
+  renderRoundProgress();
+  updateRoundLabels();
+  // Un-highlight submitted cards
+  document.getElementById('cardA').classList.remove('submitted-round');
+  document.getElementById('cardB').classList.remove('submitted-round');
+}
+
+function markSubmitted(who){
+  state.roundSubmissions[who] = true;
+  document.getElementById('card'+who).classList.add('submitted-round');
+  updateSubBadges();
+  // If bot is on and A just submitted, trigger bot response
+  if(state.botLevel && who==='A' && !state.roundSubmissions[state.botSide]){
+    setTimeout(triggerBotArgument, 500);
+    return;
+  }
+  if(state.roundSubmissions.A && state.roundSubmissions.B){
+    setTimeout(advanceRound, 400);
+  }
+}
+
+/* ────────────────────────────────────────────
+   TOPIC & GATE
+──────────────────────────────────────────── */
+function setTopic(){
+  const val = document.getElementById('topicInput').value.trim();
+  if(!val) return;
+  state.topic = val;
+  document.getElementById('topicBanner').innerHTML = '<strong>Topic:</strong> '+val;
+  document.getElementById('topicBanner').classList.add('visible');
+  document.getElementById('topicInput').disabled = true;
+  document.getElementById('btnSet').disabled = true;
+  document.getElementById('gateSection').classList.remove('locked');
+  document.getElementById('lockNotice').classList.remove('visible');
+  renderRoundProgress();
+  updateRoundLabels();
+}
+document.getElementById('topicInput').addEventListener('keydown', e => { if(e.key==='Enter') setTopic(); });
+
+/* ────────────────────────────────────────────
+   MODE
+──────────────────────────────────────────── */
+function setMode(mode){
+  document.body.className = mode+'-mode';
+  document.getElementById('modeBtnVoice').classList.toggle('active', mode==='voice');
+  document.getElementById('modeBtnText').classList.toggle('active', mode==='text');
+  if(mode==='text' && state.recording) stopRecord(true);
+}
+
+/* ────────────────────────────────────────────
+   SCORE VISIBILITY
+──────────────────────────────────────────── */
+function toggleScores(){
+  state.scoresVisible = !state.scoresVisible;
+  const on = state.scoresVisible;
+  // Scoreboard bar area
+  document.getElementById('scoreboard').classList.toggle('blur-scores',!on);
+  // Hide/show score grids entirely (no dead space)
+  document.getElementById('scoresGridA').style.display = on ? '' : 'none';
+  document.getElementById('scoresGridB').style.display = on ? '' : 'none';
+  // Hide/show LEADING tags
+  const wA=document.getElementById('winnerA'), wB=document.getElementById('winnerB');
+  if(!on){ if(wA) wA.style.display='none'; if(wB) wB.style.display='none'; }
+  else updateTotals();
+  if(!on){ document.getElementById('barA').style.width='0%'; document.getElementById('barB').style.width='0%'; }
+  const eyeO=`<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5C1.5 6.5 3.5 3 6.5 3s5 3.5 5 3.5-2 3.5-5 3.5-5-3.5-5-3.5z" stroke="currentColor" stroke-width="1.1" fill="none"/><circle cx="6.5" cy="6.5" r="1.5" fill="currentColor"/></svg>`;
+  const eyeC=`<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5C1.5 6.5 3.5 3 6.5 3s5 3.5 5 3.5-2 3.5-5 3.5-5-3.5-5-3.5z" stroke="currentColor" stroke-width="1.1" fill="none" stroke-dasharray="2 1.5"/><line x1="2" y1="11" x2="11" y2="2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>`;
+  document.getElementById('btnToggleScores').innerHTML = on ? eyeO+' Hide Scores' : eyeC+' Show Scores';
+}
+
+/* ────────────────────────────────────────────
+   HINTS
+──────────────────────────────────────────── */
+function toggleHints(){
+  state.hintsVisible = !state.hintsVisible;
+  const on = state.hintsVisible;
+  ['A','B'].forEach(w => { const fb=document.getElementById('feedback'+w); if(fb && fb.classList.contains('has-content')) fb.style.display=on?'block':'none'; });
+  const ic=`<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.1" fill="none"/><line x1="6.5" y1="5.5" x2="6.5" y2="9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="6.5" cy="3.8" r="0.7" fill="currentColor"/></svg>`;
+  document.getElementById('btnToggleHints').innerHTML = ic+(on?' Hide Hints':' Show Hints');
+}
+
+/* ────────────────────────────────────────────
+   END DEBATE / RESET
+──────────────────────────────────────────── */
+function endDebate(){
+  if(state.debateEnded) return;
+  state.debateEnded = true;
+  if(state.recording) stopRecord(true);
+  const tA=calcTotal('A'), tB=calcTotal('B');
+  const nA=getName('A'), nB=getName('B');
+  document.getElementById('modalTopic').textContent = 'Topic: '+state.topic;
+  document.getElementById('modalScoreA').textContent = tA;
+  document.getElementById('modalScoreB').textContent = tB;
+  document.getElementById('modalRoundsA').textContent = state.A.allTranscripts.length;
+  document.getElementById('modalRoundsB').textContent = state.B.allTranscripts.length;
+  document.getElementById('mlA').textContent = nA+' Score';
+  document.getElementById('mlB').textContent = nB+' Score';
+  document.getElementById('mlRA').textContent = nA+' Arguments';
+  document.getElementById('mlRB').textContent = nB+' Arguments';
+  document.getElementById('bhdA').textContent = nA;
+  document.getElementById('bhdB').textContent = nB;
+  // Build round-by-round breakdown
+  const tbody = document.getElementById('breakdownBody');
+  tbody.innerHTML = '';
+  const allRounds = [...new Set([...state.A.scores.map(s=>s.roundName), ...state.B.scores.map(s=>s.roundName)])];
+  const roundTotal = s => (s.logic||0)+(s.evidence||0)+(s.delivery||0)+(s.rebuttal||0);
+  allRounds.forEach(rName => {
+    const sA = state.A.scores.find(s=>s.roundName===rName);
+    const sB = state.B.scores.find(s=>s.roundName===rName);
+    const ptA = sA ? roundTotal(sA) : null;
+    const ptB = sB ? roundTotal(sB) : null;
+    const best = ptA===null&&ptB===null ? '—' : ptA===ptB ? 'Tie' : ptA>ptB ? nA : nB;
+    const isBest = ptA!==null && ptB!==null && ptA!==ptB;
+    const tr = document.createElement('tr');
+    if(isBest) tr.className='best-round';
+    tr.innerHTML =
+      '<td class="round-cell">'+escHtml(rName)+'</td>'+
+      '<td class="score-cell-a">'+(ptA!==null ? ptA+' pts' : '—')+'</td>'+
+      '<td class="score-cell-b">'+(ptB!==null ? ptB+' pts' : '—')+'</td>'+
+      '<td style="color:var(--green);font-size:11px;font-family:\'DM Mono\',monospace;">'+escHtml(best)+'</td>';
+    tbody.appendChild(tr);
+  });
+  if(!allRounds.length){
+    tbody.innerHTML='<tr><td colspan="4" style="text-align:center;color:var(--subtle);padding:12px;">No rounds completed</td></tr>';
+  }
+  const nm=document.getElementById('modalWinnerName'), sc=document.getElementById('modalWinnerScore');
+  if(tA===0&&tB===0){nm.textContent='No arguments yet';nm.style.color='var(--muted)';sc.textContent='';}
+  else if(tA===tB){nm.textContent="It's a tie!";nm.style.color='var(--text)';sc.textContent=tA+' pts each';}
+  else if(tA>tB){nm.textContent=nA;nm.style.color='var(--a-color)';sc.textContent=tA+' pts vs '+tB+' pts';}
+  else{nm.textContent=nB;nm.style.color='var(--b-color)';sc.textContent=tB+' pts vs '+tA+' pts';}
+  document.getElementById('modalOverlay').classList.add('open');
+  // Auto-submit to leaderboard if in a class
+  if(classState && classState.code){
+    submitDebateToLeaderboard(nA, nB, tA, tB, state.topic);
+  }
+}
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('open');
+  state.debateEnded = false;
+}
+
+function resetDebate(){
+  closeModal();
+  state.topic=''; state.recording=null; state.recognition=null;
+  state.scoresVisible=true; state.hintsVisible=true; state.logCount=0;
+  state.botLevel=null; state.botSide='B';
+  state.currentRoundIdx=0; state.roundSubmissions={A:false,B:false}; state.debateEnded=false;
+  state.A={scores:[],transcript:'',allTranscripts:[]};
+  state.B={scores:[],transcript:'',allTranscripts:[]};
+
+  ['A','B'].forEach(w=>{
+    ['logic','evidence','delivery','rebuttal','credibility','originality'].forEach(c=>{
+      const el=document.getElementById('s'+w+'-'+c);
+      if(el){el.textContent='—';el.className='score-tile-val pending';}
+    });
+    const origFlagEl=document.getElementById('origFlag'+w);
+    if(origFlagEl) origFlagEl.textContent='';
+    const t=document.getElementById('transcript'+w);
+    if(t){t.className='transcript';t.textContent='Transcript will appear here as you speak…';}
+    const ta=document.getElementById('textarea'+w);
+    if(ta) ta.value='';
+    const fb=document.getElementById('feedback'+w);
+    if(fb){fb.style.display='none';fb.textContent='';fb.className='feedback';}
+    const flagEl=document.getElementById('flag'+w);
+    if(flagEl) flagEl.textContent='';
+    document.getElementById('card'+w).classList.remove('submitted-round');
+    resetVoiceBtn(w);
+    const sb=document.getElementById('btnSubmit'+w);
+    if(sb){sb.className='btn-submit text-only';sb.innerHTML='<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 6.5h9M7.5 3l3.5 3.5-3.5 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg> Submit argument';}
+  });
+
+  document.getElementById('nameA').textContent='Debater A';
+  document.getElementById('nameB').textContent='Debater B';
+  document.getElementById('labelA').innerHTML='Debater A <span id="winnerA" class="winner-tag" style="display:none">LEADING</span>';
+  document.getElementById('labelB').innerHTML='Debater B <span id="winnerB" class="winner-tag" style="display:none">LEADING</span>';
+  document.getElementById('totalA').textContent='0';
+  document.getElementById('totalB').textContent='0';
+  document.getElementById('barA').style.width='0%';
+  document.getElementById('barB').style.width='0%';
+  document.getElementById('argLog').innerHTML='<div class="log-empty">No arguments yet. Start the debate above.</div>';
+  document.getElementById('logCount').textContent='0 arguments';
+  document.getElementById('topicBanner').classList.remove('visible');
+  document.getElementById('topicInput').value='';
+  document.getElementById('topicInput').disabled=false;
+  document.getElementById('btnSet').disabled=false;
+  document.getElementById('scoreboard').classList.remove('blur-scores');
+  document.getElementById('scoresGridA').classList.remove('blur-scores');
+  document.getElementById('scoresGridB').classList.remove('blur-scores');
+  document.getElementById('roundProgressWrap').classList.remove('visible');
+  document.getElementById('roundA').textContent='—';
+  document.getElementById('roundB').textContent='—';
+  document.getElementById('subBadgeA').className='sub-badge waiting';
+  document.getElementById('subBadgeB').className='sub-badge waiting';
+  const eyeO=`<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5C1.5 6.5 3.5 3 6.5 3s5 3.5 5 3.5-2 3.5-5 3.5-5-3.5-5-3.5z" stroke="currentColor" stroke-width="1.1" fill="none"/><circle cx="6.5" cy="6.5" r="1.5" fill="currentColor"/></svg>`;
+  const ic=`<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.1" fill="none"/><line x1="6.5" y1="5.5" x2="6.5" y2="9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="6.5" cy="3.8" r="0.7" fill="currentColor"/></svg>`;
+  document.getElementById('btnToggleScores').innerHTML=eyeO+' Hide Scores';
+  document.getElementById('btnToggleHints').innerHTML=ic+' Hide Hints';
+  document.getElementById('gateSection').classList.add('locked');
+  document.getElementById('lockNotice').classList.add('visible');
+}
+
+/* ────────────────────────────────────────────
+   VOICE
+──────────────────────────────────────────── */
+function toggleRecord(who){
+  if(state.recording===who) stopRecord();
+  else{ if(state.recording) stopRecord(); startRecord(who); }
+}
+function startRecord(who){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){setFeedback(who,'Speech recognition not supported. Use Chrome or Edge.',true);return;}
+  state.recording=who;
+  document.getElementById('card'+who).classList.add('active-recorder');
+  const btn=document.getElementById('btn'+who);
+  btn.className='btn-record voice-only is-recording';
+  btn.innerHTML='<span class="rec-dot"></span> Listening… click to stop';
+  const tBox=document.getElementById('transcript'+who);
+  tBox.className='transcript live side-'+who.toLowerCase();
+  tBox.textContent='';
+  const rec=new SR();
+  rec.continuous=true;rec.interimResults=true;rec.lang='en-US';
+  state.recognition=rec;
+  let final='';
+  rec.onresult=e=>{
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) final+=e.results[i][0].transcript+' ';
+      else interim+=e.results[i][0].transcript;
+    }
+    tBox.textContent=final+interim;
+    state[who].transcript=final+interim;
+  };
+  rec.onerror=e=>{
+    setFeedback(who,'Mic error: '+e.error+'. Grant microphone permission.',true);
+    document.getElementById('card'+who).classList.remove('active-recorder');
+    state.recording=null;state.recognition=null;resetVoiceBtn(who);
+  };
+  rec.start();
+}
+function stopRecord(errored){
+  const who=state.recording;
+  if(!who) return;
+  state.recording=null;
+  if(state.recognition){try{state.recognition.stop();}catch(e){}state.recognition=null;}
+  document.getElementById('card'+who).classList.remove('active-recorder');
+  const text=state[who].transcript.trim();
+  if(!errored&&text.length>5){
+    const btn=document.getElementById('btn'+who);
+    btn.className='btn-record voice-only is-grading';
+    btn.innerHTML='<span class="spinner"></span> Grading…';
+    gradeArgument(who,text);
+  } else resetVoiceBtn(who);
+}
+
+/* ────────────────────────────────────────────
+   TEXT SUBMIT
+──────────────────────────────────────────── */
+function submitText(who){
+  const ta=document.getElementById('textarea'+who);
+  const text=ta.value.trim();
+  if(text.length<5) return;
+  const btn=document.getElementById('btnSubmit'+who);
+  btn.className='btn-submit text-only is-grading';
+  btn.innerHTML='<span class="spinner"></span> Grading…';
+  state[who].transcript=text;
+  gradeArgument(who,text);
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){
+    const a=document.activeElement;
+    if(a&&a.id==='textareaA'){e.preventDefault();submitText('A');}
+    if(a&&a.id==='textareaB'){e.preventDefault();submitText('B');}
+  }
+});
+
+/* ────────────────────────────────────────────
+   TRANSCRIPT CLEANUP (punctuation & grammar)
+──────────────────────────────────────────── */
+async function cleanTranscript(text){
+  try{
+    const res=await fetch('/api/grade',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:600,
+        messages:[{role:'user',content:
+          'The following is raw speech-to-text output with no punctuation. Add proper punctuation (commas, periods, question marks) and fix run-on sentences so it reads naturally. Fix capitalization. Do NOT change any words or meaning — only add punctuation and fix capitalization. Return ONLY the corrected text, nothing else.\n\nRaw text: '+text
+        }]
+      })
+    });
+    const data=await res.json();
+    if(data.error||!data.content) return text;
+    return data.content.map(b=>b.text||'').join('').trim()||text;
+  }catch(e){ return text; }
+}
+
+/* ────────────────────────────────────────────
+   GRADING
+──────────────────────────────────────────── */
+async function gradeArgument(who,rawText){
+  const text = await cleanTranscript(rawText);
+  // Update transcript box with cleaned version
+  const tBox=document.getElementById('transcript'+who);
+  if(tBox && tBox.classList.contains('live')) tBox.textContent=text;
+  const other=who==='A'?'B':'A';
+  const otherCtx=state[other].allTranscripts.join(' ');
+  const myPastCtx=state[who].allTranscripts.join(' ');
+  const roundName=state.rounds[state.currentRoundIdx]||'';
+  const myName=getName(who);
+  const otherName=getName(other);
+  state[who].allTranscripts.push(text);
+  const prompt=
+    (state.topic?'Debate topic: '+state.topic+'\n':'')+
+    (roundName?'Current debate round: '+roundName+'\n':'')+
+    (otherCtx?otherName+'\'s previous arguments: "'+otherCtx+'"\n':'')+
+    (myPastCtx?myName+'\'s previous arguments from earlier rounds: "'+myPastCtx+'"\n':'')+
+    myName+'\'s current argument: "'+text+'"\n\n'+
+    'Score '+myName+'\'s debate argument on SIX dimensions (each out of 10).\n'+
+    '1. "credibility": factual accuracy — penalize heavily for false stats, fabricated quotes, or wrong facts. If 5 or below, set "credibility_flag" with a short explanation.\n'+
+    '2. "originality": how fresh and new this argument is compared to '+myName+'\'s OWN previous arguments listed above. Penalize heavily if they are just repeating the same points with different wording. If this is their first argument, score 10. If 5 or below, set "originality_flag" explaining what was repeated.\n'+
+    'Address all feedback directly to '+myName+'. Reply ONLY with valid JSON, no markdown:\n'+
+    '{"logic":7,"evidence":6,"delivery":8,"rebuttal":5,"credibility":9,"credibility_flag":"","originality":10,"originality_flag":"","feedback":"One sentence of specific, actionable coaching feedback addressed to '+myName+'."}';
+  const MAX_RETRIES = 3;
+  for(let attempt = 1; attempt <= MAX_RETRIES; attempt++){
+    try{
+      if(attempt > 1){
+        setFeedback(who, 'Rate limited — retrying in ' + (attempt*15) + 's…', false);
+        await new Promise(r => setTimeout(r, attempt * 15000));
+      }
+      const res=await fetch('/api/grade',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:350,messages:[{role:'user',content:prompt}]})
+      });
+      const data=await res.json();
+      if(data.error){
+        const msg = data.error.message||'API error';
+        if(msg.includes('rate limit') && attempt < MAX_RETRIES){ continue; }
+        throw new Error(msg);
+      }
+      if(!data.content) throw new Error('Empty response from API');
+      const raw=data.content.map(b=>b.text||'').join('');
+      const parsed=JSON.parse(raw.replace(/```[a-z]*/g,'').replace(/```/g,'').trim());
+      applyScores(who,parsed,text);
+      break;
+    }catch(err){
+      if(attempt === MAX_RETRIES){
+        setFeedback(who,'Grading failed: '+err.message,true);
+        resetAfterGrade(who);
+      }
+    }
+  }
+}
+
+function applyScores(who,parsed,text){
+  parsed.roundName = state.rounds[state.currentRoundIdx]||('Round '+(state.currentRoundIdx+1));
+  parsed.argText   = text;
+  state[who].scores.push(parsed);
+  // Tiles show this round's scores; total accumulates
+  ['logic','evidence','delivery','rebuttal','credibility','originality'].forEach(c=>{
+    const el=document.getElementById('s'+who+'-'+c);
+    if(!el) return;
+    el.textContent=parsed[c]||0;
+    let cls='score-tile-val scored';
+    if(c==='credibility'&&(parsed[c]||0)<=5) cls+=' low-cred';
+    if(c==='originality'&&(parsed[c]||0)<=5) cls+=' low-orig';
+    el.className=cls;
+  });
+  // Credibility flag
+  const flagEl=document.getElementById('flag'+who);
+  if(flagEl) flagEl.textContent=(parsed.credibility_flag&&parsed.credibility<=5)?'⚠ '+parsed.credibility_flag:'';
+  // Originality flag
+  const origFlagEl=document.getElementById('origFlag'+who);
+  if(origFlagEl) origFlagEl.textContent=(parsed.originality_flag&&parsed.originality<=5)?'⚠ '+parsed.originality_flag:'';
+  const fb=document.getElementById('feedback'+who);
+  fb.textContent=parsed.feedback||'';
+  fb.className='feedback has-content';
+  fb.style.display=state.hintsVisible?'block':'none';
+  updateTotals();
+  addLog(who,text,parsed,state.rounds[state.currentRoundIdx]||'');
+  resetAfterGrade(who);
+  markSubmitted(who);
+}
+
+function resetAfterGrade(who){
+  if(document.body.classList.contains('text-mode')){
+    const ta=document.getElementById('textarea'+who);
+    if(ta) ta.value='';
+    const sb=document.getElementById('btnSubmit'+who);
+    if(sb){sb.className='btn-submit text-only';sb.innerHTML='<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 6.5h9M7.5 3l3.5 3.5-3.5 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg> Submit argument';}
+  } else {
+    const t=document.getElementById('transcript'+who);
+    if(t){t.className='transcript';t.textContent='Transcript will appear here as you speak…';}
+    state[who].transcript='';
+    resetVoiceBtn(who);
+  }
+}
+function resetVoiceBtn(who){
+  const btn=document.getElementById('btn'+who);
+  if(!btn) return;
+  btn.className='btn-record voice-only';
+  btn.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" fill="currentColor" opacity="0.3"/><circle cx="7" cy="7" r="2.5" fill="currentColor"/></svg> Start speaking';
+}
+function setFeedback(who,msg,err){
+  const fb=document.getElementById('feedback'+who);
+  if(fb){fb.textContent=msg;fb.className='feedback'+(err?' err-msg':' has-content');fb.style.display=(err||state.hintsVisible)?'block':'none';}
+}
+
+/* ────────────────────────────────────────────
+   TOTALS & NAMES
+──────────────────────────────────────────── */
+function getName(who){
+  const el=document.getElementById('name'+who);
+  return(el&&el.textContent.trim())||('Debater '+who);
+}
+function calcTotal(who){
+  const arr=state[who].scores;
+  if(!arr.length) return 0;
+  // Sum all scores across all rounds (accumulates over time)
+  return arr.reduce((s,r)=>s+['logic','evidence','delivery','rebuttal','credibility','originality'].reduce((cs,c)=>cs+(r[c]||0),0),0);
+}
+function updateTotals(){
+  const tA=calcTotal('A'),tB=calcTotal('B');
+  const wA=document.getElementById('winnerA'),wB=document.getElementById('winnerB');
+  document.getElementById('labelA').innerHTML=getName('A')+' ';document.getElementById('labelA').appendChild(wA);
+  document.getElementById('labelB').innerHTML=getName('B')+' ';document.getElementById('labelB').appendChild(wB);
+  document.getElementById('totalA').textContent=tA;
+  document.getElementById('totalB').textContent=tB;
+  if(state.scoresVisible){
+    const max=Math.max(tA,tB,1);
+    document.getElementById('barA').style.width=Math.round(tA/max*100)+'%';
+    document.getElementById('barB').style.width=Math.round(tB/max*100)+'%';
+  }
+  wA.style.display=tA>tB?'inline-block':'none';
+  wB.style.display=tB>tA?'inline-block':'none';
+}
+
+/* ────────────────────────────────────────────
+   ARGUMENT LOG
+──────────────────────────────────────────── */
+function addLogRoundDivider(roundName){
+  const log=document.getElementById('argLog');
+  const div=document.createElement('div');
+  div.className='log-round-divider';
+  div.textContent='— End of '+roundName+' —';
+  log.prepend(div);
+}
+
+function addLog(who,text,scores,roundName){
+  const log=document.getElementById('argLog');
+  const empty=log.querySelector('.log-empty');
+  if(empty) empty.remove();
+  state.logCount++;
+  document.getElementById('logCount').textContent=state.logCount+' argument'+(state.logCount!==1?'s':'');
+  const LIMIT=100;
+  const isLong=text.length>LIMIT;
+  const snippet=isLong?text.slice(0,LIMIT)+'…':text;
+  const item=document.createElement('div');
+  item.className='log-item';
+  item.innerHTML=
+    '<div class="log-badge badge-'+who.toLowerCase()+'">'+escHtml(getName(who).charAt(0)||who)+'</div>'+
+    '<div class="log-body">'+
+      '<div style="font-size:10px;font-family:\'DM Mono\',monospace;color:var(--subtle);margin-bottom:3px;">'+escHtml(roundName)+'</div>'+
+      '<div class="log-text">'+escHtml(snippet)+'</div>'+
+      (isLong?'<button class="log-expand-btn">▼ Show full argument</button>':'')+
+    '</div>'+
+    '<div class="log-scores"><span>L: '+scores.logic+'</span><span>E: '+scores.evidence+'</span><span>D: '+scores.delivery+'</span><span>R: '+scores.rebuttal+'</span></div>';
+  if(isLong){
+    let expanded=false;
+    const btn=item.querySelector('.log-expand-btn');
+    const textEl=item.querySelector('.log-text');
+    btn.addEventListener('click',()=>{
+      expanded=!expanded;
+      textEl.textContent=expanded?text:snippet;
+      btn.textContent=expanded?'▲ Collapse':'▼ Show full argument';
+    });
+  }
+  log.prepend(item);
+}
+
+/* ────────────────────────────────────────────
+   EXPORT SUMMARY
+──────────────────────────────────────────── */
+function exportSummary(){
+  const nA=getName('A'), nB=getName('B');
+  const tA=calcTotal('A'), tB=calcTotal('B');
+  const winner = tA===tB ? "It's a tie!" : tA>tB ? nA : nB;
+  const roundTotal = s=>(s.logic||0)+(s.evidence||0)+(s.delivery||0)+(s.rebuttal||0);
+  const allRounds=[...new Set([...state.A.scores.map(s=>s.roundName),...state.B.scores.map(s=>s.roundName)])];
+
+  const roundRows = allRounds.map(rName=>{
+    const sA=state.A.scores.find(s=>s.roundName===rName);
+    const sB=state.B.scores.find(s=>s.roundName===rName);
+    const ptA=sA?roundTotal(sA):null, ptB=sB?roundTotal(sB):null;
+    const best=ptA===null&&ptB===null?'—':ptA===ptB?'Tie':ptA>ptB?nA:nB;
+    const fbA=sA&&sA.feedback?'<div style="font-size:11px;color:#555;margin-top:4px;font-style:italic;">'+escHtml(sA.feedback)+'</div>':'';
+    const fbB=sB&&sB.feedback?'<div style="font-size:11px;color:#555;margin-top:4px;font-style:italic;">'+escHtml(sB.feedback)+'</div>':'';
+    return `<tr>
+      <td style="padding:10px 8px;border-bottom:1px solid #eee;font-weight:600;">${escHtml(rName)}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #eee;color:#1a6abf;">${ptA!==null?ptA+' pts':'—'}${fbA}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #eee;color:#b85c10;">${ptB!==null?ptB+' pts':'—'}${fbB}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #eee;font-size:11px;color:#2a7a4b;">${escHtml(best)}</td>
+    </tr>`;
+  }).join('');
+
+  const argRows = [...state.A.scores.map((s,i)=>({who:'A',name:nA,s,color:'#1a6abf'})),
+                   ...state.B.scores.map((s,i)=>({who:'B',name:nB,s,color:'#b85c10'}))]
+    .sort((a,b)=>state.rounds.indexOf(a.s.roundName)-state.rounds.indexOf(b.s.roundName))
+    .map(({name,s,color})=>`<tr>
+      <td style="padding:8px;border-bottom:1px solid #eee;font-size:12px;color:#888;">${escHtml(s.roundName)}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;font-weight:600;color:${color};">${escHtml(name)}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;font-size:12px;">${escHtml(s.argText||'')}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;font-size:11px;font-family:monospace;">L:${s.logic} E:${s.evidence} D:${s.delivery} R:${s.rebuttal}</td>
+    </tr>`).join('');
+
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/>
+  <title>DebateIQ Summary — ${escHtml(state.topic)}</title>
+  <style>
+    body{font-family:Georgia,serif;max-width:800px;margin:2rem auto;padding:0 2rem;color:#111;}
+    h1{font-size:2rem;margin-bottom:0.25rem;}
+    .sub{color:#666;font-size:13px;margin-bottom:2rem;}
+    h2{font-size:1rem;text-transform:uppercase;letter-spacing:0.1em;color:#888;margin:2rem 0 0.75rem;border-bottom:1px solid #eee;padding-bottom:6px;}
+    .winner-box{background:#f7faf4;border:1px solid #c3ddb8;border-radius:10px;padding:1.2rem 1.5rem;text-align:center;margin-bottom:2rem;}
+    .winner-label{font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#888;}
+    .winner-name{font-size:1.8rem;font-weight:700;margin:4px 0;}
+    .winner-score{font-size:13px;color:#666;}
+    table{width:100%;border-collapse:collapse;margin-bottom:1rem;}
+    th{font-size:11px;text-transform:uppercase;letter-spacing:0.07em;color:#888;padding:6px 8px;text-align:left;border-bottom:2px solid #eee;}
+    @media print{@page{margin:1.5cm;}a{display:none;}}
+  </style></head><body>
+  <h1>DebateIQ — Debate Summary</h1>
+  <div class="sub">Topic: <strong>${escHtml(state.topic)}</strong> &nbsp;|&nbsp; ${new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</div>
+  <div class="winner-box">
+    <div class="winner-label">Winner</div>
+    <div class="winner-name">${escHtml(winner)}</div>
+    <div class="winner-score">${escHtml(nA)}: ${tA} pts &nbsp;vs&nbsp; ${escHtml(nB)}: ${tB} pts</div>
+  </div>
+  <h2>Round-by-Round Breakdown</h2>
+  <table><thead><tr><th>Round</th><th>${escHtml(nA)}</th><th>${escHtml(nB)}</th><th>Best</th></tr></thead>
+  <tbody>${roundRows}</tbody></table>
+  <h2>Full Argument Log</h2>
+  <table><thead><tr><th>Round</th><th>Debater</th><th>Argument</th><th>Scores</th></tr></thead>
+  <tbody>${argRows}</tbody></table>
+  <script>window.onload=()=>{window.print();}<\/script>
+  </body></html>`;
+
+  const w=window.open('','_blank');
+  if(w){ w.document.write(html); w.document.close(); }
+}
+
+
+function escHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ── Name field: prevent newlines + live scoreboard sync ── */
+['nameA','nameB'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();el.blur();} });
+  el.addEventListener('input',()=>syncNameLabels());
+  el.addEventListener('blur',()=>syncNameLabels());
+});
+
+function syncNameLabels(){
+  const wA=document.getElementById('winnerA'), wB=document.getElementById('winnerB');
+  const lA=document.getElementById('labelA'), lB=document.getElementById('labelB');
+  lA.innerHTML=getName('A')+' '; lA.appendChild(wA);
+  lB.innerHTML=getName('B')+' '; lB.appendChild(wB);
+  updateSubBadges();
+}
+
+/* ────────────────────────────────────────────
+   AI BOT OPPONENT
+──────────────────────────────────────────── */
+function setBotLevel(level){
+  state.botLevel = level;
+  ['novice','intermediate','expert'].forEach(l=>{
+    document.getElementById('botBtn'+l.charAt(0).toUpperCase()+l.slice(1)).classList.toggle('selected', l===level);
+  });
+  const msg = document.getElementById('botThinkingMsg');
+  if(level) msg.textContent='AI Opponent active as Debater B';
+  else msg.textContent='';
+
+  // Update card B name, avatar, and lock state
+  const nameB = document.getElementById('nameB');
+  const avatarB = document.querySelector('.avatar-b');
+  const cardB = document.getElementById('cardB');
+  if(level){
+    const label = level.charAt(0).toUpperCase()+level.slice(1);
+    nameB.textContent = 'AI — '+label;
+    if(avatarB) avatarB.className='avatar avatar-b avatar-bot';
+    if(cardB) cardB.classList.add('card-bot-locked');
+    // Hide the speak/submit button entirely — AI controls it
+    const btnB = document.getElementById('btnB');
+    if(btnB) btnB.style.display='none';
+    const submitB = document.getElementById('btnSubmitB');
+    if(submitB) submitB.style.display='none';
+  } else {
+    nameB.textContent = 'Debater B';
+    if(avatarB) avatarB.className='avatar avatar-b';
+    if(cardB) cardB.classList.remove('card-bot-locked');
+    const btnB = document.getElementById('btnB');
+    if(btnB) btnB.style.display='';
+    const submitB = document.getElementById('btnSubmitB');
+    if(submitB) submitB.style.display='';
+    // Hide thinking overlay
+    const ov = document.getElementById('aiThinkingOverlay');
+    if(ov) ov.classList.remove('visible');
+  }
+}
+
+async function triggerBotArgument(){
+  if(!state.botLevel || state.debateEnded) return;
+  const who = state.botSide;
+  const other = 'A';
+  const roundName = state.rounds[state.currentRoundIdx] || '';
+  const myPast = state[who].allTranscripts.join(' ');
+  const otherPast = state[other].allTranscripts.join(' ');
+
+  const levelInstructions = {
+    novice: 'You are a novice high school debater. Make a simple, somewhat disorganised argument. You can have minor logical gaps and use everyday language. Keep it to 3-4 sentences.',
+    intermediate: 'You are an intermediate debater. Make a structured argument with a clear claim, 1-2 pieces of supporting reasoning or evidence, and a brief rebuttal to the opponent. Keep it to 4-5 sentences.',
+    expert: 'You are an expert competitive debater. Make a sharp, well-structured argument: state your claim clearly, back it with specific evidence or examples, directly rebut the opponent last point, and end with a strong conclusion. 5-6 sentences. Use confident, precise language.'
+  };
+
+  // Show thinking overlay
+  const overlay = document.getElementById('aiThinkingOverlay');
+  const thinkingText = document.getElementById('aiThinkingText');
+  if(overlay){ overlay.classList.add('visible'); }
+  if(thinkingText){ thinkingText.textContent = 'AI is thinking…'; }
+  const tBox = document.getElementById('transcriptB');
+  if(tBox){ tBox.className='transcript live'; tBox.textContent=''; }
+
+  try{
+    const parts = [levelInstructions[state.botLevel]];
+    parts.push('Debate topic: ' + state.topic);
+    parts.push('Current round: ' + roundName);
+    if(otherPast) parts.push('Your opponent previous arguments: "' + otherPast + '"');
+    if(myPast) parts.push('Your own previous arguments (do NOT repeat these): "' + myPast + '"');
+    parts.push('Write your debate argument now. Return ONLY the argument text, nothing else.');
+    const prompt = parts.join('\n');
+
+    const res = await fetch('/api/grade',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:300,messages:[{role:'user',content:prompt}]})
+    });
+    const data = await res.json();
+    const botText = data.content.map(function(b){return b.text||'';}).join('').trim();
+    // Hide overlay, show argument in transcript
+    if(overlay) overlay.classList.remove('visible');
+    if(thinkingText) thinkingText.textContent = '';
+    if(tBox){ tBox.className='transcript live'; tBox.textContent = botText; }
+    gradeArgument(who, botText);
+  }catch(e){
+    if(btn){ btn.className='btn-record voice-only'; btn.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" fill="currentColor" opacity="0.3"/><circle cx="7" cy="7" r="2.5" fill="currentColor"/></svg> Start speaking'; }
+    if(overlay) overlay.classList.remove('visible');
+    if(tBox){ tBox.className='transcript'; tBox.textContent='AI failed to respond.'; }
+  }
+}
+
+
+
+
+/* ────────────────────────────────────────────
+   CLASS LEADERBOARD
+──────────────────────────────────────────── */
+const classState = {
+  code: localStorage.getItem('lb_code') || null,
+  name: localStorage.getItem('lb_name') || null,
+  className: localStorage.getItem('lb_class_name') || null,
+};
+
+function initClassBar(){
+  if(classState.code && classState.name){
+    document.getElementById('classActiveName').textContent = classState.className || classState.code;
+    document.getElementById('classActiveCode').textContent = classState.code;
+    document.getElementById('classActiveBar').classList.add('visible');
+  }
+}
+
+function openLbModal(){
+  document.getElementById('lbModalOverlay').classList.add('open');
+  if(classState.code) showJoinedView();
+  else switchLbTab('join');
+}
+
+function closeLbModal(e){
+  if(!e || e.target === document.getElementById('lbModalOverlay'))
+    document.getElementById('lbModalOverlay').classList.remove('open');
+}
+
+function switchLbTab(tab){
+  document.getElementById('lbTabJoin').classList.toggle('active', tab==='join');
+  document.getElementById('lbTabCreate').classList.toggle('active', tab==='create');
+  document.getElementById('lbPanelJoin').classList.toggle('active', tab==='join');
+  document.getElementById('lbPanelCreate').classList.toggle('active', tab==='create');
+}
+
+async function createClass(){
+  const name = document.getElementById('lbClassNameInput').value.trim();
+  if(!name){ setLbMsg('lbCreateMsg','Please enter a class name','error'); return; }
+  const btn = document.getElementById('lbCreateBtn');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  setLbMsg('lbCreateMsg','');
+  try{
+    const res = await fetch('/api/leaderboard?action=create',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ className: name })
+    });
+    const data = await res.json();
+    if(data.error) throw new Error(data.error);
+    document.getElementById('lbNewCode').textContent = data.code;
+    document.getElementById('lbCreatedCode').style.display = 'block';
+    setLbMsg('lbCreateMsg', 'Class created! Share the code with your students.', 'success');
+  }catch(e){
+    setLbMsg('lbCreateMsg', e.message, 'error');
+  }
+  btn.disabled = false; btn.textContent = 'Create Class';
+}
+
+async function joinClass(){
+  const code = document.getElementById('lbCodeInput').value.trim().toUpperCase();
+  const name = document.getElementById('lbNameInput').value.trim();
+  if(!code){ setLbMsg('lbJoinMsg','Enter a class code','error'); return; }
+  if(!name){ setLbMsg('lbJoinMsg','Enter your name','error'); return; }
+  setLbMsg('lbJoinMsg','Checking code…');
+  try{
+    const res = await fetch('/api/leaderboard?action=get&code='+code);
+    const data = await res.json();
+    if(data.error) throw new Error(data.error);
+    classState.code = code;
+    classState.name = name;
+    classState.className = data.className;
+    localStorage.setItem('lb_code', code);
+    localStorage.setItem('lb_name', name);
+    localStorage.setItem('lb_class_name', data.className);
+    initClassBar();
+    showJoinedView();
+    renderLeaderboard(data);
+  }catch(e){
+    setLbMsg('lbJoinMsg', e.message, 'error');
+  }
+}
+
+function leaveClass(){
+  classState.code = null; classState.name = null; classState.className = null;
+  localStorage.removeItem('lb_code');
+  localStorage.removeItem('lb_name');
+  localStorage.removeItem('lb_class_name');
+  document.getElementById('classActiveBar').classList.remove('visible');
+  document.getElementById('lbViewInner').style.display = 'none';
+  document.getElementById('lbJoinInner').style.display = 'block';
+  document.getElementById('lbCodeInput').value = '';
+  document.getElementById('lbNameInput').value = '';
+  setLbMsg('lbJoinMsg','');
+}
+
+function showJoinedView(){
+  document.getElementById('lbJoinInner').style.display = 'none';
+  document.getElementById('lbViewInner').style.display = 'block';
+  document.getElementById('lbViewClassName').textContent = classState.className;
+  document.getElementById('lbViewClassCode').textContent = 'Code: ' + classState.code;
+  switchLbTab('join');
+  refreshLeaderboard();
+}
+
+async function refreshLeaderboard(){
+  const btn = document.getElementById('lbRefreshBtn');
+  if(btn){ btn.disabled=true; btn.textContent='Loading…'; }
+  try{
+    const res = await fetch('/api/leaderboard?action=get&code='+classState.code);
+    const data = await res.json();
+    if(data.error) throw new Error(data.error);
+    renderLeaderboard(data);
+  }catch(e){
+    document.getElementById('lbTableWrap').innerHTML = '<div class="lb-empty">'+e.message+'</div>';
+  }
+  if(btn){ btn.disabled=false; btn.textContent='↻ Refresh Rankings'; }
+}
+
+function renderLeaderboard(data){
+  const wrap = document.getElementById('lbTableWrap');
+  if(!data.players || data.players.length === 0){
+    wrap.innerHTML = '<div class="lb-empty">No debates recorded yet.<br>Complete a debate to appear here.</div>';
+    document.getElementById('lbTotalDebates').textContent = '';
+    return;
+  }
+  const medals = ['🥇','🥈','🥉'];
+  const rankClass = ['gold','silver','bronze'];
+  let rows = data.players.map((p,i) => {
+    const medal = i < 3 ? medals[i] : '#'+(i+1);
+    const rc = i < 3 ? rankClass[i] : '';
+    return '<tr>'
+      + '<td class="lb-rank '+rc+'">'+medal+'</td>'
+      + '<td class="lb-name-cell">'+escHtml(p.name)+'</td>'
+      + '<td class="lb-wins">'+p.wins+'W</td>'
+      + '<td class="lb-stat">'+p.debates+' debates</td>'
+      + '<td class="lb-stat">'+p.totalScore+' pts</td>'
+      + '</tr>';
+  }).join('');
+  wrap.innerHTML = '<table class="lb-table">'
+    + '<thead><tr><th>#</th><th>Name</th><th>Wins</th><th>Debates</th><th>Total Pts</th></tr></thead>'
+    + '<tbody>'+rows+'</tbody></table>';
+  document.getElementById('lbTotalDebates').textContent = data.totalDebates + ' debate' + (data.totalDebates!==1?'s':'') + ' recorded';
+}
+
+async function submitDebateToLeaderboard(nameA, nameB, scoreA, scoreB, topic){
+  if(!classState.code) return;
+  try{
+    await fetch('/api/leaderboard?action=submit',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ code:classState.code, nameA, nameB, scoreA, scoreB, topic })
+    });
+  }catch(e){ console.warn('Leaderboard submit failed:', e); }
+}
+
+function setLbMsg(id, msg, type){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.textContent = msg;
+  el.className = 'lb-msg' + (type ? ' '+type : '');
+}
+
+// Init on load
+document.addEventListener('DOMContentLoaded', initClassBar);
+
+</script>
+
+<!-- ── Leaderboard Modal ── -->
+<div class="lb-modal-overlay" id="lbModalOverlay" onclick="closeLbModal(event)">
+  <div class="lb-modal" onclick="event.stopPropagation()">
+    <div class="lb-modal-header">
+      <div class="lb-modal-title">Class Leaderboard</div>
+      <button class="lb-close" onclick="closeLbModal()">×</button>
+    </div>
+    <div class="lb-tabs">
+      <button class="lb-tab active" id="lbTabJoin" onclick="switchLbTab('join')">Join / View</button>
+      <button class="lb-tab" id="lbTabCreate" onclick="switchLbTab('create')">Create Class</button>
+    </div>
+
+    <!-- JOIN PANEL -->
+    <div class="lb-panel active" id="lbPanelJoin">
+      <div id="lbJoinInner">
+        <div class="setting-label" style="margin-bottom:10px;">Enter your class code to join the leaderboard and view rankings.</div>
+        <input class="lb-input" id="lbCodeInput" type="text" placeholder="Class code (e.g. A3BX9K)" maxlength="6" style="text-transform:uppercase;letter-spacing:0.1em;font-family:'DM Mono',monospace;font-size:16px;"/>
+        <input class="lb-input" id="lbNameInput" type="text" placeholder="Your name (as it appears on the leaderboard)" maxlength="30"/>
+        <button class="lb-btn-primary" onclick="joinClass()">Join Class</button>
+        <div class="lb-msg" id="lbJoinMsg"></div>
+      </div>
+      <div id="lbViewInner" style="display:none;">
+        <div class="lb-class-info">
+          <div>
+            <div class="lb-class-name" id="lbViewClassName"></div>
+            <div class="lb-class-code" id="lbViewClassCode"></div>
+          </div>
+          <button class="lb-leave-btn" onclick="leaveClass()">Leave</button>
+        </div>
+        <button class="lb-btn-primary" onclick="refreshLeaderboard()" id="lbRefreshBtn">↻ Refresh Rankings</button>
+        <div id="lbTableWrap"></div>
+        <div class="lb-total" id="lbTotalDebates"></div>
+      </div>
+    </div>
+
+    <!-- CREATE PANEL -->
+    <div class="lb-panel" id="lbPanelCreate">
+      <div class="setting-label" style="margin-bottom:10px;">Create a class for your students. Share the code with them so they can join.</div>
+      <input class="lb-input" id="lbClassNameInput" type="text" placeholder="Class name (e.g. Mrs. Smith — Period 3)" maxlength="50"/>
+      <button class="lb-btn-primary" onclick="createClass()" id="lbCreateBtn">Create Class</button>
+      <div class="lb-msg" id="lbCreateMsg"></div>
+      <div id="lbCreatedCode" style="display:none;">
+        <div class="lb-code-display">
+          <div class="lb-code-val" id="lbNewCode"></div>
+          <div class="lb-code-label">Share this code with your students</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

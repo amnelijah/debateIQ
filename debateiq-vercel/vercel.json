@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "api/grade.js": { "maxDuration": 30 },
+    "api/leaderboard.js": { "maxDuration": 30 }
+  }
+}
